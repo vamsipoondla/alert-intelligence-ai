@@ -1,0 +1,141 @@
+# Alert Intelligence POC Configuration
+# =====================================
+
+# Application Settings
+app:
+  name: "Alert Intelligence POC"
+  version: "0.1.0"
+  debug: true
+  log_level: "INFO"
+
+# Database Configuration
+database:
+  url: "sqlite:///data/alerts.db"
+  echo: false  # Set to true for SQL query logging
+
+# Event Processing
+ingestion:
+  # Time window for batching events (seconds)
+  batch_window_seconds: 300  # 5 minutes
+  # Maximum events per batch for LLM analysis
+  max_batch_size: 10
+  # Minimum events to trigger correlation analysis
+  min_batch_size: 2
+
+# Service Criticality Rankings (1-10, 10 being most critical)
+service_criticality:
+  trading-engine: 10
+  order-management: 9
+  risk-calculator: 9
+  market-data-feed: 8
+  pricing-service: 8
+  settlement-service: 7
+  reporting-service: 5
+  notification-service: 4
+  audit-logger: 3
+  default: 5  # For unknown services
+
+# Severity Mappings (normalized to 1-5 scale)
+severity_mappings:
+  # Splunk severity levels
+  splunk:
+    CRITICAL: 5
+    ERROR: 4
+    WARN: 3
+    WARNING: 3
+    INFO: 2
+    DEBUG: 1
+  # Dynatrace severity levels
+  dynatrace:
+    CRITICAL: 5
+    HIGH: 4
+    MEDIUM: 3
+    LOW: 2
+    INFO: 1
+  # Moogsoft severity levels
+  moogsoft:
+    CRITICAL: 5
+    MAJOR: 4
+    MINOR: 3
+    WARNING: 2
+    INDETERMINATE: 1
+
+# Priority Scoring Weights
+priority_scoring:
+  severity_weight: 0.25
+  service_criticality_weight: 0.25
+  anomaly_score_weight: 0.20
+  correlation_confidence_weight: 0.15
+  historical_impact_weight: 0.15
+
+  # Priority thresholds (score 0-100)
+  thresholds:
+    P0: 90  # Critical - immediate action required
+    P1: 75  # High - action within 15 minutes
+    P2: 50  # Medium - action within 1 hour
+    P3: 25  # Low - action within 4 hours
+    P4: 0   # Noise - can be suppressed
+
+# Anomaly Detection Settings
+anomaly_detection:
+  # Isolation Forest parameters
+  contamination: 0.1  # Expected proportion of outliers
+  n_estimators: 100
+  random_state: 42
+  # Features for anomaly detection
+  features:
+    - event_frequency
+    - severity_score
+    - hour_of_day
+    - day_of_week
+    - affected_services_count
+
+# Claude API Settings
+llm:
+  model: "claude-sonnet-4-5-20250514"
+  max_tokens: 2048
+  temperature: 0.3  # Lower temperature for more consistent analysis
+  # Rate limiting
+  requests_per_minute: 50
+  # Retry settings
+  max_retries: 3
+  retry_delay_seconds: 2
+
+# Correlation Settings
+correlation:
+  # Time window for considering events as potentially related
+  time_window_minutes: 15
+  # Minimum confidence score to report correlation
+  min_confidence: 60
+  # Maximum events to include in single LLM call
+  max_events_per_analysis: 10
+
+# Historical Analysis
+historical:
+  # How far back to search for similar patterns
+  lookback_days: 30
+  # Minimum similarity score to consider as match
+  similarity_threshold: 0.7
+  # Maximum similar incidents to include in context
+  max_similar_incidents: 5
+
+# API Settings
+api:
+  host: "0.0.0.0"
+  port: 8000
+  cors_origins:
+    - "http://localhost:3000"
+    - "http://localhost:8080"
+
+# Alert Suppression Rules
+suppression:
+  # Events matching these patterns can be auto-suppressed
+  patterns:
+    - source: "splunk"
+      message_contains: "DEBUG"
+      action: "suppress"
+    - source: "dynatrace"
+      event_type: "info"
+      action: "reduce_priority"
+  # Suppress duplicate alerts within this window (seconds)
+  dedup_window_seconds: 60
